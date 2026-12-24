@@ -7,16 +7,38 @@
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
 
+  /* +254 724 093 238 -> 0724 093 238 */
+  function localPhone(phone) {
+    var d = String(phone || "").replace(/\D/g, "");
+    if (d.length === 12 && d.indexOf("254") === 0) d = "0" + d.slice(3);
+    return d.length === 10 ? d.slice(0, 4) + " " + d.slice(4, 7) + " " + d.slice(7) : String(phone || "");
+  }
+
+  /* ---- "open now" from the hours text, in Nairobi time (UTC+3) ---- */
+  function openState(hours) {
+    var m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*[–—-]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(hours || "");
+    if (!m) return null;
+    function mins(h, mm, ap) { return ((+h % 12) + (/pm/i.test(ap) ? 12 : 0)) * 60 + (+mm || 0); }
+    var from = mins(m[1], m[2], m[3]), to = mins(m[4], m[5], m[6]);
+    var now = new Date(), t = (now.getUTCHours() * 60 + now.getUTCMinutes() + 180) % 1440;
+    var open = to > from ? (t >= from && t < to) : (t >= from || t < to);
+    var label = function (h, mm, ap) { return h + (+mm ? ":" + mm : "") + ap.toLowerCase(); };
+    return { open: open, text: open ? "Open now, until " + label(m[4], m[5], m[6]) : "Closed now, opens " + label(m[1], m[2], m[3]) };
+  }
+
   /* ---- bind business settings into the page ---- */
   function bindBusiness() {
     var b = S.getBusiness();
+    b.phoneLocal = localPhone(b.phone);
     $$("[data-biz]").forEach(function (el) {
       var key = el.getAttribute("data-biz");
       if (b[key] != null && b[key] !== "") el.textContent = b[key];
     });
     $$("[data-biz-link]").forEach(function (el) {
       var key = el.getAttribute("data-biz-link");
-      if (key === "phone") { el.textContent = b.phone; el.href = "tel:" + (b.phone || "").replace(/[^\d+]/g, ""); }
+      if (key === "phone") el.textContent = b.phone;
+      if (key === "phone" || key === "call") el.href = "tel:" + (b.phone || "").replace(/[^\d+]/g, "");
+      if (key === "wa") el.href = "https://wa.me/" + (b.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent("Hello " + b.name + ", ");
       if (key === "email") { el.textContent = b.email; el.href = "mailto:" + b.email; }
       if (key === "maps") { el.href = b.maps || "#"; if (!b.maps) el.style.display = "none"; }
     });
@@ -25,6 +47,8 @@
     // M-Pesa block only shows when a till is set
     var mp = $("#mpesaBlock");
     if (mp) { if (b.mpesaTill) { mp.hidden = false; } else { mp.hidden = true; } }
+    var st = openState(b.hours), on = $("#openNow");
+    if (on) { on.hidden = !st; if (st) { on.classList.toggle("is-closed", !st.open); $("span", on).textContent = st.text; } }
     // last updated
     var u = S.lastUpdated(), up = $("#updated");
     if (up) up.textContent = u ? "Prices updated " + new Date(u).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -44,7 +68,9 @@
   function cardHtml(p) {
     var out = p.available === false;
     var step = p.step || 0.5, min = p.min || 0.5;
-    return '<article class="card reveal' + (out ? ' out' : '') + '">'
+    return '<article class="card' + (out ? ' out' : '') + '" id="cut-' + esc(p.id) + '">'
+      + '<div class="hang">'
+      + '<svg class="hook" viewBox="0 0 28 60" aria-hidden="true"><use href="#hook"/></svg>'
       + '<div class="art">'
       +   (p.tag ? '<span class="tagchip">' + esc(p.tag) + '</span>' : '')
       +   (out ? '<span class="outchip">Out of stock</span>' : '')
@@ -53,7 +79,7 @@
       + '</div>'
       + '<div class="body">'
       +   '<div class="top"><div><h3>' + esc(p.name) + '</h3>' + (p.swahili ? '<span class="sw">' + esc(p.swahili) + '</span>' : '') + '</div>'
-      +     '<span class="price num">' + S.format(p.price) + '<small>' + unitLabel(p) + (p.priceNote ? ' · ' + esc(p.priceNote) : '') + '</small></span></div>'
+      +     '<span class="price num">' + S.format(p.price) + '<small>' + unitLabel(p) + '</small></span></div>'
       +   '<p class="desc">' + esc(p.desc || "") + '</p>'
       +   (out ? '<button class="btn btn--ghost btn--block" disabled>Unavailable</button>'
             : '<div class="buy">'
@@ -64,7 +90,7 @@
               + '</div>'
               + '<button class="btn" data-add="' + p.id + '">Add</button>'
             + '</div>')
-      + '</div></article>';
+      + '</div></div></article>';
   }
 
   /* ---- render shop (grouped by category) ---- */
@@ -72,12 +98,14 @@
   function renderShop() {
     var g = grouped();
     grid.innerHTML = g.order.map(function (cat) {
-      return '<div class="cat-group reveal">'
-        + '<h3 class="cat-head">' + esc(cat) + '</h3>'
+      var list = g.groups[cat];
+      var low = Math.min.apply(null, list.map(function (p) { return Number(p.price) || 0; }));
+      return '<div class="cat-group">'
+        + '<h3 class="cat-head">' + esc(cat) + ' <small class="num">' + list.length + (list.length === 1 ? " cut" : " cuts") + ', from ' + S.format(low) + '</small></h3>'
         + '<div class="cat-grid">' + g.groups[cat].map(cardHtml).join("") + '</div>'
         + '</div>';
     }).join("");
-    observeReveal();
+    document.dispatchEvent(new CustomEvent("shop:rendered"));
   }
 
   /* ---- render printable price list ---- */
@@ -93,7 +121,7 @@
           + '</tr>';
       }).join("");
       return '<div class="pl-group"><table class="pricelist"><caption>' + esc(cat) + '</caption>'
-        + '<thead><tr><th>Cut</th><th>Price / kg</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+        + '<thead class="vh"><tr><th scope="col">Cut</th><th scope="col">Price</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     }).join("");
   }
 
@@ -119,10 +147,22 @@
       var id = add.dataset.add;
       var kg = parseFloat(grid.querySelector('[data-val="' + id + '"]').textContent);
       var p = S.productById(id);
-      S.cartAdd(id, kg);
-      render();
-      toast(p.name + " · " + qtyText(p, kg) + " added");
+      addToOrder(p, kg, add.closest(".card"));
     }
+  });
+
+  function addToOrder(p, qty, from) {
+    S.cartAdd(p.id, qty);
+    render();
+    toast(p.name + ", " + qtyText(p, qty) + " added");
+    document.dispatchEvent(new CustomEvent("cart:add", { detail: { product: p, from: from } }));
+  }
+
+  /* add buttons outside the counter (the block, the cut chart) */
+  document.addEventListener("click", function (e) {
+    var q = e.target.closest("[data-quick-add]"); if (!q) return;
+    var p = S.productById(q.getAttribute("data-quick-add"));
+    if (p && p.available !== false) addToOrder(p, parseFloat(q.getAttribute("data-qty")) || p.min || 0.5, q);
   });
 
   /* ---- cart rendering ---- */
@@ -157,6 +197,13 @@
           + '</div>';
       }).join("");
     }
+
+    // weighing scale in the drawer: total of everything sold by the kilo (dial reads 0-10 kg)
+    var kgTotal = ids.reduce(function (n, id) { var p = S.productById(id); return n + (p && !isEach(p) ? cart[id] : 0); }, 0);
+    var scale = $("#cartScale");
+    scale.hidden = kgTotal === 0;
+    $("span", scale).textContent = fmtKg(kgTotal);
+    $(".needle", scale).style.transform = "rotate(" + Math.min(kgTotal, 10) * 33 + "deg)";
 
     var sub = S.cartSubtotal();
     var b = S.getBusiness();
@@ -276,16 +323,6 @@
   var toastEl = $("#toast"), toastMsg = $("#toastMsg"), toastT;
   function toast(msg) { toastMsg.textContent = msg; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove("show"); }, 2600); }
 
-  /* ---- reveal ---- */
-  var io = null;
-  function observeReveal() {
-    if (!("IntersectionObserver" in window)) { $$(".reveal").forEach(function (el) { el.classList.add("in"); }); return; }
-    if (!io) io = new IntersectionObserver(function (en) {
-      en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } });
-    }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
-    $$(".reveal:not(.in)").forEach(function (el) { io.observe(el); });
-  }
-
   /* ---- downloadable PDF price list (vanilla, no libraries) ---- */
   function pdfEsc(s) { return String(s).replace(/([\\()])/g, "\\$1"); }
   function pdfAscii(s) {
@@ -299,7 +336,7 @@
   }
   function getLogoJpeg() {
     try {
-      var img = document.querySelector(".hero-logo");
+      var img = document.querySelector(".seal-logo");
       if (!img || !img.complete || !img.naturalWidth) return null;
       var size = 300, c = document.createElement("canvas");
       c.width = size; c.height = size;
@@ -390,28 +427,15 @@
       if (noteEl) { noteEl.textContent = "Downloaded ✓"; setTimeout(function () { noteEl.textContent = ""; }, 4000); }
     } catch (e) { if (noteEl) noteEl.textContent = "Couldn't generate the PDF"; }
   }
-  $$("#downloadPrices, .js-download-pdf").forEach(function (btn) {
+  $$("#downloadPrices").forEach(function (btn) {
     btn.addEventListener("click", function () { downloadPDF($("#pdfNote")); });
   });
-
-  /* ---- hero "why" flashcards cycler ---- */
-  (function () {
-    var wrap = $("#whycards"); if (!wrap) return;
-    var cards = $$(".whycard", wrap), dots = $$(".whydots i", wrap), idx = 0;
-    if (cards.length < 2) return;
-    setInterval(function () {
-      cards[idx].classList.remove("is-active"); if (dots[idx]) dots[idx].classList.remove("is-active");
-      idx = (idx + 1) % cards.length;
-      cards[idx].classList.add("is-active"); if (dots[idx]) dots[idx].classList.add("is-active");
-    }, 3600);
-  })();
 
   /* ---- init ---- */
   bindBusiness();
   renderShop();
   renderPriceList();
   render();
-  observeReveal();
 
   // reflect admin edits made in another tab
   window.addEventListener("storage", function (e) {

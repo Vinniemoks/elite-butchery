@@ -13,8 +13,8 @@ window.BUTCHERY_DEFAULTS = {
     tagline: "Premium cuts, cut to order — fresh meat delivered across Nairobi.",
     location: "Uthiru, Nairobi",
     address: "Uthiru, Nairobi, Kenya",
-    phone: "+254 718 509 658",
-    whatsapp: "254718509658",          // digits only, country code first, no +
+    phone: "+254 724 093 238",
+    whatsapp: "254724093238",          // digits only, country code first, no +
     mpesaTill: "4094694",              // M-Pesa Buy Goods till (registered "Savvy Vendors"); blank = hidden
     email: "",                         // no public email; WhatsApp is the contact channel
     maps: "https://share.google/fJHupcYnzKP6Agm3y",  // owner's exact Google Maps pin

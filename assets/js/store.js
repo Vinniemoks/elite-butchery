@@ -38,6 +38,23 @@
     return (Math.round(n * 100) / 100).toString() + " kg";
   }
 
+  /* ---------- one-time number change (Dec 2026) ----------
+     Settings saved in the admin panel override data.js, so a device that
+     saved settings before the change would keep showing the old line. Swap
+     only the retired number, once; anything else saved is left alone. */
+  (function moveToNewNumber() {
+    var RETIRED = "718509658", flag = "butchery_number_moved_v1";
+    if (read(flag, false)) return;
+    var stored = read(KEY.business, null);
+    if (stored) {
+      ["phone", "whatsapp"].forEach(function (k) {
+        if (String(stored[k] || "").replace(/\D/g, "").slice(-9) === RETIRED) stored[k] = DEF.business[k];
+      });
+      write(KEY.business, stored);
+    }
+    write(flag, true);
+  })();
+
   /* ---------- business settings ---------- */
   function getBusiness() {
     var stored = read(KEY.business, null);

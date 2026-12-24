@@ -42,7 +42,7 @@ create policy "auth write settings"   on public.settings for all
   using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
 
 -- ---------- seed: business settings ----------
-insert into public.settings (id, data) values (1, '{"name":"Elite Butchery","tagline":"Premium cuts, cut to order — fresh meat delivered across Nairobi.","location":"Uthiru, Nairobi","address":"Uthiru, Nairobi, Kenya","phone":"+254 718 509 658","whatsapp":"254718509658","mpesaTill":"4094694","email":"","maps":"https://share.google/fJHupcYnzKP6Agm3y","hours":"Open daily: 9:00am – 11:00pm","wholesale":"Hotels, butcheries & events — carcass and bulk rates on request.","deliveryNote":"Free delivery within 1 km of our Uthiru shop · beyond 1 km, delivery charges apply · Pay on delivery","deliveryFee":0,"freeDeliveryThreshold":0,"estYear":"2023"}'::jsonb)
+insert into public.settings (id, data) values (1, '{"name":"Elite Butchery","tagline":"Premium cuts, cut to order — fresh meat delivered across Nairobi.","location":"Uthiru, Nairobi","address":"Uthiru, Nairobi, Kenya","phone":"+254 724 093 238","whatsapp":"254724093238","mpesaTill":"4094694","email":"","maps":"https://share.google/fJHupcYnzKP6Agm3y","hours":"Open daily: 9:00am – 11:00pm","wholesale":"Hotels, butcheries & events — carcass and bulk rates on request.","deliveryNote":"Free delivery within 1 km of our Uthiru shop · beyond 1 km, delivery charges apply · Pay on delivery","deliveryFee":0,"freeDeliveryThreshold":0,"estYear":"2023"}'::jsonb)
   on conflict (id) do update set data = excluded.data, updated_at = now();
 
 -- ---------- seed: products ----------
