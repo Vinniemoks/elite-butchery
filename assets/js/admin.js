@@ -166,6 +166,8 @@
     if (!b.deliveryAreas.length) b.deliveryAreas = S.defaults.business.deliveryAreas;
     // every order goes to this number
     if (!/^254\d{9}$/.test(b.whatsapp)) { err.textContent = "The WhatsApp number should look like 254712345678."; $("#s-whatsapp").focus(); return; }
+    var unclear = b.deliveryAreas.filter(function (a) { return a.name.indexOf("=") > -1; })[0];
+    if (unclear) { err.textContent = "The fee in “" + unclear.name + "” is not clear. Write it like = 150, = free or = 30 per km."; $("#s-areas").focus(); return; }
     err.textContent = ""; btn.disabled = true;
     Live.saveSettings(b).then(function () {
       remember(null, b); fillSettings(); showName(); toast("Settings are live");

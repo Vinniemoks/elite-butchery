@@ -49,7 +49,7 @@
     // the delivery choices in the cart
     var area = $("#ordArea"), picked = area.value;
     area.innerHTML = '<option value="">Where should we deliver?</option>' + b.deliveryAreas.map(function (a) {
-      return '<option value="' + esc(a.name) + '">' + esc(a.name) + (a.fee == null ? "" : a.fee === 0 ? ": free" : ": " + S.format(a.fee)) + '</option>';
+      return '<option value="' + esc(a.name) + '">' + esc(a.name) + (S.feeText(a) && ": " + S.feeText(a)) + '</option>';
     }).join("");
     area.value = picked; if (area.selectedIndex < 0) area.value = "";
     // last updated
@@ -166,7 +166,7 @@
     $("#subLine").hidden = !fee;                      // without a fee it would only repeat the total
     $("#subtotal").innerHTML = from + S.format(sub);
     var del = $("#delivery");
-    del.textContent = !sub ? "—" : fee === 0 ? "Free" : fee ? S.format(fee) : area ? "Confirmed on WhatsApp" : "Choose your area";
+    del.textContent = !sub ? "—" : fee === 0 ? "Free" : fee ? S.format(fee) : area ? S.feeText(area) || "Confirmed on WhatsApp" : "Choose your area";
     del.classList.toggle("is-free", !!sub && fee === 0);
     $("#totalLabel").textContent = sub && fee == null ? "Before delivery" : "Total";
     $("#total").innerHTML = from + S.format(sub + (fee || 0));
@@ -207,7 +207,7 @@
       + lines.join("\n")
       + (note ? "\n\nNote for the butcher: " + note : "")
       + "\n\nSubtotal: " + from + S.format(sub)
-      + "\nDelivery: " + area.name + (fee === 0 ? " (free)" : fee ? " (" + S.format(fee) + ")" : " (please confirm the fee)")
+      + "\nDelivery: " + area.name + (fee === 0 ? " (free)" : fee ? " (" + S.format(fee) + ")" : area.perKm ? " (" + S.feeText(area) + ", please confirm the distance)" : " (please confirm the fee)")
       + (fee == null ? "" : "\nTotal: " + from + S.format(sub + fee))
       + "\nPayment: " + (b.mpesaTill ? "Pay on delivery or M-Pesa Till " + b.mpesaTill : "Pay on delivery")
       + "\n\nName: " + $("#ordName").value.trim()

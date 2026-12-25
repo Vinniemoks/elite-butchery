@@ -45,7 +45,8 @@ insert into public.shop_settings (id, data) values (1, $seed${
     },
     {
       "fee": null,
-      "name": "Further than 1 km= KES 30/KM"
+      "name": "Further than 1 km",
+      "perKm": 30
     }
   ],
   "freeDeliveryThreshold": 10000,

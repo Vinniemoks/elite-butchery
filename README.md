@@ -12,7 +12,7 @@ lets the owner change prices, stock and settings from a phone; customers see the
 
 - 🇰🇪 Prices in Kenyan Shillings, quoted **per kg**, with 0.5 kg weight steppers
 - 🛒 Order cart with half birds, sizes, cutting requests per cut ("Stew pieces", "Trim the fat") and a note for the butcher
-- 🛵 Delivery areas with their fees, set in the admin panel (no amount = "confirmed on WhatsApp")
+- 🛵 Delivery areas with their fees, fixed or per km, set in the admin panel (no amount = "confirmed on WhatsApp")
 - 🏨 Wholesale quote form (opens WhatsApp); link straight to it with `/#wholesale`
 - 🔎 Every cut and price in the page source plus schema.org data, a sharing image, `sitemap.xml` and `robots.txt`
 - 💬 One-tap **WhatsApp checkout** with an itemised order message
@@ -142,10 +142,10 @@ Drag-and-drop the `Butchery` folder onto <https://app.netlify.com/drop>, or conn
 
 ## Before you go live — checklist
 
-- [ ] Connect the shop database (above)
+- [x] Shop database connected (above)
 - [x] Phone/WhatsApp **0724 093 238**, **open daily 9am–11pm**, **free delivery + pay on delivery**
 - [ ] Add a business **email** (none is shown) and the exact **street address** in Uthiru
-- [ ] Add **delivery fees** by area in Admin → Business Settings
+- [x] **Delivery fees** set in Admin → Business Settings
 - [ ] Decide whether to re-add **Mutton** and **Matumbo** (removed to match the flyer; say the word and I'll add them back)
 
 ## Security note

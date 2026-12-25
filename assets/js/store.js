@@ -110,15 +110,19 @@
     if (over && subtotal >= over) return 0;
     return area && area.fee != null ? Number(area.fee) : null;
   }
-  /* the admin panel edits areas as lines of text: "Kinoo = 150", "Uthiru = free", "Karen" */
+  /* "free", "KSh 150", "KSh 30 per km", or "" when it is agreed on WhatsApp */
+  function feeText(a) { return a.perKm ? format(a.perKm) + " per km" : a.fee == null ? "" : Number(a.fee) === 0 ? "free" : format(a.fee); }
+  /* the admin panel edits areas as lines of text: "Kinoo = 150", "Uthiru = free", "Further = 30 per km", "Karen".
+     An amount it cannot read stays in the name, "=" and all, for the panel to point out. */
   function areasToText(areas) {
-    return (areas || []).map(function (a) { return a.name + (a.fee == null ? "" : " = " + (Number(a.fee) === 0 ? "free" : a.fee)); }).join("\n");
+    return (areas || []).map(function (a) { return a.name + (a.perKm ? " = " + a.perKm + " per km" : a.fee == null ? "" : " = " + (Number(a.fee) === 0 ? "free" : a.fee)); }).join("\n");
   }
   function textToAreas(text) {
     return String(text).split("\n").map(function (line) {
-      var m = /^(.*?)(?:=\s*(?:KSh|KES)?\s*(free|[\d,]+)\s*)?$/i.exec(line.trim());
-      var name = (m[1] || "").trim();
-      return name ? { name: name, fee: m[2] == null ? null : /free/i.test(m[2]) ? 0 : Number(m[2].replace(/,/g, "")) } : null;
+      var m = /^(.*?)(?:=\s*(?:KSh|KES)?\.?\s*(free|[\d,]+)\s*(?:\/-)?\s*((?:\/|per)\s*km)?)?$/i.exec(line.trim());
+      var name = m[1].trim(), amount = m[2] == null ? null : /free/i.test(m[2]) ? 0 : Number(m[2].replace(/,/g, ""));
+      if (!name) return null;
+      return m[3] && amount ? { name: name, fee: null, perKm: amount } : { name: name, fee: amount };
     }).filter(Boolean);
   }
 
@@ -144,7 +148,7 @@
     getTheme: getTheme, setTheme: setTheme, applyTheme: applyTheme,
     getCart: getCart, cartAdd: cartAdd, cartSet: cartSet, cartStep: cartStep, cartSubtotal: cartSubtotal,
     getPrep: getPrep, togglePrep: togglePrep,
-    deliveryFor: deliveryFor, areasToText: areasToText, textToAreas: textToAreas,
+    deliveryFor: deliveryFor, feeText: feeText, areasToText: areasToText, textToAreas: textToAreas,
     icon: icon
   };
 
