@@ -364,7 +364,7 @@
   })();
 
   /* =============================================================
-     KNOW YOUR CUT — the chalkboard cow
+     KNOW YOUR CUT — the cow and its cuts
      ============================================================= */
   (function chart() {
     var sec = $("#cuts"), pin = $(".chart-pin", sec), stepsEl = $("#chartSteps"), card = $("#chartCard");
@@ -399,12 +399,18 @@
       var run = sec.offsetHeight - pin.offsetHeight, top = sec.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(pin).top) || 0);
       window.scrollTo({ top: top + run * (+b.dataset.i + 0.5) / list.length, behavior: still ? "auto" : "smooth" });
     });
-    onScroll(function () { if (list.length) show(Math.min(list.length - 1, Math.floor(pinProgress(sec, pin) * list.length))); });
+    var fabs = $(".fabs");
+    onScroll(function () {
+      if (list.length) show(Math.min(list.length - 1, Math.floor(pinProgress(sec, pin) * list.length)));
+      // on phones the round buttons lie side by side here, clear of the Add button
+      var r = sec.getBoundingClientRect(), vh = window.innerHeight;
+      fabs.classList.toggle("is-row", r.top < vh * 0.6 && r.bottom > vh - 60);
+    });
   })();
 
   /* =============================================================
      Things that play once when they come into view:
-     the chalk drawing, the till roll with its stamp, the tenth slice
+     the cow, the till roll with its stamp, the tenth slice
      ============================================================= */
   if (!still && "IntersectionObserver" in window) {
     [["#cuts", "is-drawn", 0.05], ["#printer", "is-in", 0.12], ["#mission", "is-in", 0.35]].forEach(function (t) {

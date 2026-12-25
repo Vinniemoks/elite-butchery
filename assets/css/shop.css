@@ -166,21 +166,22 @@
 .chart-steps button[aria-pressed="true"]{color:#fff;border-color:#F0808A}
 .chart :focus-visible{outline-color:#E7C877}
 .cow{width:100%;height:auto;max-height:66svh;overflow:visible}
-.chalk{fill:none;stroke:#EFF3EF;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-.chalk--far{opacity:.4}
-.chalk--cuts{stroke-width:2;stroke-dasharray:6 8;opacity:.6}
-.chalk .eye{fill:#EFF3EF;stroke:none}
-.part-fill{fill:#D9525F;stroke:#FFE3DF;stroke-width:5;opacity:0;transition:opacity .3s}
-.part{transition:transform .55s cubic-bezier(.2,1.6,.4,1)}
-.part.is-on .part-fill{opacity:1}
-.part.is-on{transform:translateY(-16px)}
-.part.is-on[data-part="ossobuco"]{transform:translateY(12px)}
-.part.is-on[data-part="beef"]{transform:translate(14px,-8px)}
-.part.is-on[data-part="beef-blade"]{transform:translate(-6px,-12px)}
-.anim .chalk--line path{stroke-dasharray:1;stroke-dashoffset:1}
-.anim .chalk--cuts,.anim .chalk--far,.anim .eye{opacity:0;transition:opacity .8s 1.3s}
-.anim.is-drawn .chalk--line path{stroke-dashoffset:0;transition:stroke-dashoffset 1.7s cubic-bezier(.5,0,.2,1)}
-.anim.is-drawn .chalk--cuts{opacity:.6}.anim.is-drawn .chalk--far{opacity:.4}.anim.is-drawn .eye{opacity:1}
+.cow-hide{fill:#EFF3EF}.cow-mid{fill:#B9C6BF}.cow-far{fill:#8FA098}.cow-hoof{fill:#5C6C65}.cow-skin{fill:#DDBDB7}.cow-teat{fill:#C9A29D}
+.cow-ink{fill:#1F2C28}.cow-ground{fill:#000;opacity:.22}.cow-shade{fill:#16211D;opacity:.13}
+.cow-edge{stroke:#1F2C28;stroke-width:4;stroke-linejoin:round}
+.cow-seams,.cow-inner,.cow-mouth{fill:none;stroke:#1F2C28;stroke-width:3.6;stroke-linecap:round}
+.cow-inner{stroke-width:2.6;stroke-dasharray:7 7}.cow-mouth{stroke-width:2}
+.part{fill:#D2404F;opacity:0;transition:opacity .25s}
+.part.is-on{opacity:1}
+.anim .part path{transform:scale(.84);transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.2,.9,.3,1)}
+.anim .part.is-on path{transform:none}
+/* the cow walks in, then the knife lines are drawn */
+.anim .cow{opacity:0;transform:translateX(26px);transition:opacity .5s,transform .8s cubic-bezier(.2,.8,.3,1)}
+.anim .cow-seams path{stroke-dasharray:1;stroke-dashoffset:1}
+.anim .cow-inner{opacity:0;transition:opacity .5s 1.5s}
+.anim.is-drawn .cow{opacity:1;transform:none}
+.anim.is-drawn .cow-seams path{stroke-dashoffset:0;transition:stroke-dashoffset 1s .5s cubic-bezier(.5,0,.2,1)}
+.anim.is-drawn .cow-inner{opacity:1}
 .cutcard{background:#FFF9F4;color:#35120F;border-radius:var(--r);overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35)}
 .cutcard img{width:100%;aspect-ratio:16/10;object-fit:cover}
 .cutcard>div{padding:1.1rem 1.2rem 1.25rem}
@@ -203,6 +204,19 @@
   .cutcard p:not(.where){font-size:.92rem;line-height:1.4}
   .cutcard .btn{margin-top:.7rem;padding:.75rem .8rem}
 }
+@media (max-width:820px) and (orientation:portrait){
+  /* the whole lesson fits one screen: the cow takes the room that is left, and the
+     two round buttons sit side by side in a strip of their own under the card */
+  .chart-pin{height:calc(100svh - var(--hdr));min-height:0;align-items:stretch}
+  .chart-grid{grid-template-rows:auto minmax(0,max-content) auto;align-content:center;gap:.6rem;
+    padding-block:.8rem calc(max(1rem,env(safe-area-inset-bottom)) + 58px + .9rem)}
+  .chart-head{gap:.2rem 2rem}
+  .cow{height:100%}
+  .fabs.is-row .fab--wa{transform:translate(calc(-58px - .8rem),calc(58px + .7rem))}
+  .fabs.is-row .fab--call .fab-num{display:none}
+}
+/* short phones: the same description is on the counter card, so the cow gets its room */
+@media (max-width:820px) and (max-height:700px) and (orientation:portrait){.cutcard p:not(.where){display:none}}
 
 /* ---------------- price list: the till roll ---------------- */
 #pricelist{background:var(--ground)}
@@ -254,7 +268,7 @@
 @media (max-width:820px){#mission .wrap{grid-template-columns:minmax(0,1fr)}.disc-wrap{max-width:300px}}
 
 /* ---------------- contact, cart scale ---------------- */
-.callrow{display:flex;gap:.7rem;padding-bottom:1.3rem;border-bottom:1px solid var(--line);margin-bottom:.4rem}
+.callrow{display:flex;flex-wrap:wrap;gap:.7rem;padding-bottom:1.3rem;border-bottom:1px solid var(--line);margin-bottom:.4rem}
 .callrow .btn{flex:1}
 .cart-scale{display:inline-flex;align-items:center;gap:.5rem;margin-left:.6rem;font-weight:700;font-size:.98rem}
 .cart-scale svg{width:38px;height:38px}
@@ -272,7 +286,7 @@
 /* ---------------- floating call + WhatsApp ---------------- */
 .fabs{position:fixed;z-index:70;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:.7rem}
 .fab{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;height:58px;min-width:58px;border-radius:29px;color:#fff;font-weight:700;font-size:1.08rem;
-  box-shadow:0 0 0 3px rgba(255,255,255,.9),0 10px 26px rgba(26,8,10,.4);transition:transform .18s}
+  box-shadow:0 0 0 3px rgba(255,255,255,.9),0 10px 26px rgba(26,8,10,.4);transition:transform .25s}
 .fab:hover{transform:translateY(-3px)}
 .fab:focus-visible{outline-color:#1A1516;outline-offset:5px;border-radius:29px}
 .fab svg{width:25px;height:25px;flex:none}
@@ -288,5 +302,5 @@
 @media (prefers-reduced-motion:reduce){
   .fab--call svg,.block-pin.hit,.cartbtn.bump,.stage-label.swap{animation:none}
   .hang{transform:none}
-  .piece,.part,.needle,.hl-cut i,.card .art-photo{transition:none}
+  .piece,.part,.needle,.hl-cut i,.card .art-photo,.fab{transition:none}
 }
