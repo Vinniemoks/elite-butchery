@@ -249,7 +249,7 @@ table.admin tr:last-child td{border-bottom:none}
 table.admin .pname b{display:block}
 table.admin .pname span{font-size:.76rem;color:var(--ink-faint);font-style:italic}
 .priceinput{display:inline-flex;align-items:center;border:1.5px solid var(--line-strong);border-radius:8px;overflow:hidden;background:var(--ground)}
-.priceinput .pre{padding:0 .5rem;font-size:.8rem;color:var(--ink-faint);font-weight:700}
+.priceinput .pre{white-space:nowrap;padding:0 .5rem;font-size:.8rem;color:var(--ink-faint);font-weight:700}
 .priceinput input{width:92px;border:none;background:transparent;padding:.5rem .4rem;font:inherit;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .priceinput input:focus{outline:none}
 .priceinput .suf{padding:0 .5rem;font-size:.72rem;color:var(--ink-faint)}
@@ -259,22 +259,61 @@ table.admin .pname span{font-size:.76rem;color:var(--ink-faint);font-style:itali
 .slider::before{content:"";position:absolute;height:20px;width:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked + .slider{background:var(--good)}
 .switch input:checked + .slider::before{transform:translateX(20px)}
-.rowdel{background:none;border:none;color:var(--warn);cursor:pointer;font-size:.8rem;text-decoration:underline}
+.priceinput:focus-within,.switch input:focus-visible + .slider{outline:3px solid var(--oxblood);outline-offset:2px}
+.switch input:disabled + .slider,.priceinput input:disabled{opacity:.5}
+.pstock{white-space:nowrap}
+.pstock .switch{vertical-align:middle}
+.stockword{font-size:.82rem;font-weight:700;color:var(--good);margin-left:.5rem}
+.is-out .stockword{color:var(--warn)}
+.is-out .pname b{color:var(--ink-faint)}
+.rowdel{background:none;border:none;color:var(--warn);cursor:pointer;font-size:.8rem;text-decoration:underline;padding:.5rem 0}
+.pnote{font-size:.82rem;font-weight:700;color:var(--ink-soft);min-width:9.5rem}
+.pnote.is-good{color:var(--good)}
+.pnote.is-bad{color:var(--warn)}
+.addform{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:0 .8rem;align-items:end;margin-top:1.6rem}
+.addform h3{grid-column:1/-1;font-size:1rem;margin-bottom:.6rem}
+.addform .btn{margin-bottom:1rem}
+.addform input,.addform select{height:3.2rem}
+/* on a phone each cut is a card: name and stock on top, price below, how the save went last */
+@media (max-width:760px){
+  .panel{padding:1.1rem}
+  .tablewrap{border:none;overflow:visible}
+  table.admin{min-width:0;display:block}
+  table.admin tbody,table.admin tr{min-width:0}
+  table.admin thead,.pcat{display:none!important}
+  table.admin tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem}
+  table.admin tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem .8rem;align-items:center;border:1px solid var(--line);border-radius:var(--r-sm);padding:.8rem .9rem}
+  table.admin td{display:block;border:none;padding:0}
+  table.admin .pname{font-size:1rem}
+  table.admin .pstock{grid-area:1/2;display:flex;align-items:center;flex-direction:row-reverse;gap:.5rem}
+  .stockword{margin:0}
+  .pprice{grid-area:2/1}
+  table.admin .pdel{grid-area:2/2;text-align:right}
+  .pnote{grid-column:1/-1;min-width:0}
+  .pnote:empty{display:none!important}
+  .priceinput input{font-size:1.05rem;padding:.65rem .3rem;width:78px}
+  .switch{width:56px;height:32px}
+  .slider::before{width:26px;height:26px}
+  .switch input:checked + .slider::before{transform:translateX(24px)}
+  .addform{grid-template-columns:1fr 1fr}
+  .addform .field:first-of-type,.addform .btn{grid-column:1/-1}
+  .admin-top{gap:.5rem}
+  .admin-top .badge,.admin-top .tag{display:none}
+  .admin-top .btn{padding-inline:.7rem}
+}
+@media (max-width:480px){.admin-top .mark,.admin-top .themetoggle{display:none}}
 .help{font-size:.88rem;color:var(--ink-soft);margin-top:.35rem}
 .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media (max-width:640px){.admin-grid{grid-template-columns:1fr}}
 .actionsbar{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center;margin-top:1.2rem}
-.savepill{font-size:.82rem;color:var(--good);font-weight:700;opacity:0;transition:opacity .2s}
-.savepill.show{opacity:1}
 .login-wrap{min-height:100vh;display:grid;place-items:center;padding:var(--pad)}
 .login-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-md);padding:2rem;text-align:center}
 .login-card .mark{width:52px;height:52px;border-radius:12px;margin:0 auto 1rem;background:var(--oxblood);color:var(--oxblood-ink);display:grid;place-items:center}
 .login-card h1{font-size:1.4rem;text-transform:uppercase;margin-bottom:.3rem}
 .login-card p{color:var(--ink-soft);font-size:.9rem;margin-bottom:1.4rem}
-.pinrow{display:flex;gap:.6rem;justify-content:center;margin-bottom:1rem}
-.pinrow input{width:100%;text-align:center;letter-spacing:.4em;font-size:1.3rem;font-weight:800;padding:.8rem;background:var(--ground);border:1.5px solid var(--line-strong);border-radius:var(--r-sm);color:var(--ink)}
-.loginerr{color:var(--oxblood);font-size:.85rem;min-height:1.2em;margin-bottom:.8rem}
-.note{font-size:.82rem;color:var(--ink-soft);background:var(--ground);border-left:3px solid var(--brass);padding:.7rem .9rem;border-radius:0 8px 8px 0;margin-top:1rem}
+.login-card .field{text-align:left}
+.loginerr{color:var(--warn);font-size:.9rem;font-weight:600;margin-top:.8rem}
+.loginerr:empty{display:none}
 .themetoggle{margin-left:.2rem}
 
 /* =============================================================

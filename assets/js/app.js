@@ -3,7 +3,7 @@
    ============================================================= */
 (function () {
   "use strict";
-  var S = window.Store, C = window.Catalog;
+  var S = window.Store, C = window.Catalog, Live = window.Live;
   var esc = C.esc, isEach = C.isEach, qtyText = C.qtyText;
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
@@ -62,8 +62,15 @@
      engines; this replaces it with the current catalog. */
   var grid = $("#shopGrid");
   function renderCatalog() {
-    var products = S.getProducts();
+    var products = S.getProducts(), chosen = {}, slid = $$(".cat-grid", grid).map(function (r) { return r.scrollLeft; });
+    $$("[data-val]", grid).forEach(function (v) { chosen[v.dataset.val] = +v.dataset.qty; });
     grid.innerHTML = C.shopHtml(products);
+    // new prices can arrive while someone is choosing: keep their amounts, and how far each rail was pushed along
+    $$("[data-val]", grid).forEach(function (v) {
+      var p = S.productById(v.dataset.val), n = chosen[p.id];
+      if (n >= (p.min || 0.5)) { v.dataset.qty = n; v.textContent = qtyText(p, n); }
+    });
+    $$(".cat-grid", grid).forEach(function (r, i) { if (slid[i]) r.scrollLeft = slid[i]; });
     $("#priceList").innerHTML = C.priceListHtml(products);
     $("#ld").textContent = C.jsonLd(S.getBusiness(), products);
     document.dispatchEvent(new CustomEvent("shop:rendered"));
@@ -400,6 +407,25 @@
   function refresh() { bindBusiness(); renderCatalog(); render(); }
   refresh();
 
-  // reflect admin edits made in another tab
-  window.addEventListener("storage", function (e) { if (e.key && e.key.indexOf("butchery_") === 0) refresh(); });
+  /* ---- live prices and stock: on opening, on coming back to the page, on opening the cart ---- */
+  var asked = 0;
+  function pull() {
+    if (!Live.on || Date.now() - asked < 30000) return;
+    asked = Date.now();
+    Live.fetchShop().then(function (d) {
+      var had = Object.keys(S.getCart()).map(S.productById), cost = S.cartSubtotal(), shown = S.snapshot();
+      S.setLive(d);
+      if (S.snapshot() === shown) { bindBusiness(); return; }
+      refresh();
+      var cart = S.getCart(), gone = had.filter(function (p) { return !cart[p.id]; }).map(function (p) { return p.name; });
+      if (gone.length) toast(gone.join(" and ") + (gone.length > 1 ? " have" : " has") + " just sold out");
+      else if (S.cartSubtotal() !== cost) toast("Prices have changed. Your order is updated.");
+    }).catch(function () { asked = 0; });     // keep showing the last prices we have
+  }
+  pull();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) pull(); });
+  cartBtn.addEventListener("click", pull);
+
+  // the cart was changed in another tab
+  window.addEventListener("storage", function (e) { if (e.key === S.KEY.cart || e.key === S.KEY.prep) render(); });
 })();

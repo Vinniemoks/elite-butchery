@@ -3,10 +3,10 @@
 A fast, no-build website + admin system for a Kenyan butchery based in **Uthiru, Nairobi**.
 Customers browse cuts priced **per kilogram in KES**, build an order with weight steppers, and
 check out over **WhatsApp** (pay on delivery or via **M-Pesa Buy Goods**). An **admin dashboard**
-lets you edit prices and settings and publish them to the live site.
+lets the owner change prices, stock and settings from a phone; customers see the change straight away.
 
 - **Storefront:** [`index.html`](index.html)
-- **Admin dashboard:** [`admin.html`](admin.html), PIN-gated and not linked from the shop: bookmark `https://elitebutchery.co.ke/admin.html`
+- **Admin dashboard:** [`admin.html`](admin.html), behind an email and password and not linked from the shop: bookmark `https://elitebutchery.co.ke/admin.html`
 
 ## Features
 
@@ -17,8 +17,8 @@ lets you edit prices and settings and publish them to the live site.
 - 🔎 Every cut and price in the page source plus schema.org data, a sharing image, `sitemap.xml` and `robots.txt`
 - 💬 One-tap **WhatsApp checkout** with an itemised order message
 - 📱 M-Pesa Till shown at checkout and on the contact card
-- 🔐 **Admin panel** to edit prices, toggle stock, add/remove products, and change business settings
-- ⬇️ **Export for deploy** — bakes your live edits back into `assets/js/data.js` to publish for everyone
+- 🔐 **Admin panel** to change prices, stock, products and business settings, saved to the live shop as you make them
+- 🗄️ Live data in **Supabase**, with a copy in the site itself for when the database cannot be reached
 - 📞 Floating **call** and **WhatsApp** buttons on every screen, plus an "open now" line worked out from the opening hours
 - 🔪 Butchery animations (see below), all drawn from the shop's own photos and live prices
 - 🌗 Light/dark theme, fully responsive, accessible, no build step, no JavaScript libraries (fonts load from Google Fonts)
@@ -33,22 +33,26 @@ Butchery/
 │   ├── css/styles.css    # colours, header, cart, forms, admin (theme-aware)
 │   ├── css/shop.css      # storefront sections
 │   └── js/
-│       ├── data.js       # DEFAULT catalog + settings (source of truth in the repo)
-│       ├── store.js      # currency, cart, delivery fees, persistence, export helpers
+│       ├── data.js       # nightly copy of the catalog + settings, used when the database is away
+│       ├── live.js       # talks to the shop database: address, public key, sign-in, saving
+│       ├── store.js      # what the shop shows, currency, cart, delivery fees
 │       ├── catalog.js    # product cards, price list and search data as HTML/JSON
 │       ├── app.js        # storefront logic
 │       ├── motion.js     # storefront animations
 │       ├── flecks.js     # generated data for the hero animation
 │       └── admin.js      # admin logic
+├── supabase/schema.sql   # database tables and who may change them
+├── supabase/seed.sql     # first fill, made from data.js by tools/seed-sql.js
 ├── tools/prerender.js    # copies the catalog into index.html for search engines
+├── tools/sync.js         # copies the live database into data.js
+├── .github/workflows/    # runs those two every night
 ├── robots.txt, sitemap.xml, favicon.ico
 └── README.md
 ```
 
 ## Run locally
 
-It is a static site — just open `index.html` in a browser. For the admin **Import** feature
-and cross-page storage to behave exactly like production, serve it over HTTP:
+It is a static site. Serve it over HTTP so it behaves like the real one:
 
 ```bash
 cd Butchery
@@ -56,24 +60,37 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-## How pricing & publishing works
+## How pricing works
 
-`localStorage` in the browser is the **live** store shared by the storefront and admin on that device.
+1. Open **`admin.html`** on any phone or computer and sign in.
+2. Change a price or flip a cut to sold out. It is saved as you make it, and the row says "Live".
+3. Shoppers get it when they open the shop, come back to its tab, or open their cart. If something in
+   their cart sold out or changed price, they are told.
 
-1. Open **`admin.html`**, sign in, edit prices/stock/settings, and click **Save**.
-   Changes are visible immediately on your device.
-2. To publish to **all** customers, click **Export for deploy** in the admin *Publish & Backup*
-   panel. This downloads an updated **`data.js`**.
-3. Replace `assets/js/data.js` in the repo with the downloaded file.
-4. Run `node tools/prerender.js` (it updates `index.html`, `admin.html` and `sitemap.xml`), commit
-   everything, and redeploy.
+If the database cannot be reached, shoppers see the last prices their browser loaded (up to a day old),
+otherwise the ones in `data.js`. Every night at about 4 am a GitHub Action copies the live data into
+`data.js` and `index.html`, which is also what Google reads. To do that by hand:
 
-Shoppers always see the prices in `data.js`, even if step 4 is skipped. What goes stale without it is the
-copy that search engines and AI assistants read, and browsers may keep the old file for up to 10 minutes.
-Run it after any change to the CSS or JavaScript too: it refreshes the `?v=` tags that make browsers
-fetch the new files.
+```bash
+node tools/sync.js && node tools/prerender.js
+```
 
-> Prefer real-time, multi-device pricing without redeploying? See **Going further** below.
+After changing any CSS or JavaScript, run `node tools/prerender.js` and commit what it changes: it
+refreshes the `?v=` tags that make browsers fetch the new files.
+
+## Connecting the shop database
+
+Needed once. The tables are all named `shop_…`, so they can share a Supabase project with another app.
+
+1. In the project's **SQL Editor**, run `supabase/schema.sql`, then `supabase/seed.sql`.
+2. **Authentication → Users → Add user**: the owner's email and a long password, with "Auto Confirm User" on.
+3. In the SQL Editor, allow that login to edit the shop:
+   `insert into public.shop_admins select id from auth.users where email = 'the-owner@example.com';`
+4. Put the project URL and the **publishable** key (Settings → API Keys) into `assets/js/live.js`.
+5. Run `node tools/prerender.js`, commit and push.
+
+This was done in December 2026, in a project shared with another app. Logins there belong to both, so don't
+delete one to reset its password: add a second login (steps 2 and 3 with another email) instead.
 
 ## Animations
 
@@ -125,39 +142,23 @@ Drag-and-drop the `Butchery` folder onto <https://app.netlify.com/drop>, or conn
 
 ## Before you go live — checklist
 
-- [x] Admin PIN set (change anytime in Admin → Admin PIN, then Export for deploy)
-- [ ] Choose a **new PIN**: the first one is readable in this repository's history
+- [ ] Connect the shop database (above)
 - [x] Phone/WhatsApp **0724 093 238**, **open daily 9am–11pm**, **free delivery + pay on delivery**
 - [ ] Add a business **email** (none is shown) and the exact **street address** in Uthiru
 - [ ] Add **delivery fees** by area in Admin → Business Settings
 - [ ] Decide whether to re-add **Mutton** and **Matumbo** (removed to match the flyer; say the word and I'll add them back)
-- [ ] Click **Export for deploy**, commit the new `assets/js/data.js`, and redeploy
 
 ## Security note
 
-The admin PIN is a **client-side convenience lock**, not real authentication — anyone technical can
-bypass it, and admin edits only persist in the editor's own browser until exported and committed.
-Nobody can change the live prices with it: that takes a commit to this repository.
-Only a hash of the PIN is published, but a short PIN can still be guessed from its hash, so don't reuse
-one that matters elsewhere. This keeps the site zero-backend and deployable immediately. When you want proper,
-multi-user secure admin with live pricing, see below.
+Anyone can read the prices and settings; they are on the website. Changing them needs a login listed in
+`shop_admins`, and the database itself enforces that (`supabase/schema.sql`), whatever the page does. Signing
+up is not enough. The key in `live.js` is the public kind; never put a secret or `service_role` key in this
+repository. Whoever has the owner's password can change the M-Pesa till and WhatsApp number, so make it long
+and don't reuse it.
 
-Both pages carry a Content-Security-Policy that only allows the site's own scripts. If you add analytics
+Both pages carry a Content-Security-Policy that only allows the site's own scripts and the one database address in `live.js`. If you add analytics
 or another outside script, add its address to that tag in `index.html`. GitHub Pages cannot send security
 *headers* (HSTS, X-Frame-Options); putting the domain behind Cloudflare can.
-
-## Going further (optional upgrade)
-
-To get real logins and live pricing shared across all devices without redeploying, back the catalog
-with a database. A good fit is **Supabase** (Postgres + Auth):
-
-1. Create a `products` table (`id, name, swahili, category, art, price, step, min, available, tag, desc`)
-   and a `settings` row.
-2. Enable Row Level Security: public **read**, authenticated **write**.
-3. Swap the `localStorage` reads/writes in `store.js` for Supabase client calls, and replace the PIN
-   gate in `admin.js` with Supabase Auth.
-
-The rest of the UI stays the same.
 
 ---
 

@@ -1,20 +1,19 @@
 /* =============================================================
    Elite Butchery — ADMIN
-   Client-side price/settings manager. PIN gate is a convenience
-   lock only (see README for a real backend). All data persists to
-   localStorage and can be exported back into assets/js/data.js.
+   Signs the owner in and saves straight to the shop database
+   (live.js). A price or stock change is saved as it is made, and
+   shoppers see it the next time their page asks.
    ============================================================= */
 (function () {
   "use strict";
-  var S = window.Store;
+  var S = window.Store, Live = window.Live;
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---- toast ---- */
   var toastEl = $("#toast"), toastMsg = $("#toastMsg"), toastT;
-  function toast(msg) { toastMsg.textContent = msg; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove("show"); }, 2400); }
-  function pill(id) { var p = $(id); if (!p) return; p.classList.add("show"); setTimeout(function () { p.classList.remove("show"); }, 1800); }
+  function toast(msg) { toastMsg.textContent = msg; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove("show"); }, 2600); }
 
   /* ---- theme ---- */
   $("#themeToggle").addEventListener("click", function () {
@@ -24,161 +23,165 @@
     S.setTheme(next); S.applyTheme(next);
   });
 
-  /* ---- login ---- */
-  var LOCK = "butchery_admin_unlocked";
-  function unlocked() { try { return sessionStorage.getItem(LOCK) === "1"; } catch (e) { return false; } }
-  function showDash() {
-    $("#login").hidden = true; $("#dash").hidden = false;
-    $$("[data-biz]").forEach(function (el) { var b = S.getBusiness(); if (b[el.getAttribute("data-biz")]) el.textContent = b[el.getAttribute("data-biz")]; });
-    renderTable(); fillSettings();
-  }
-  $("#pinForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var btn = $("#pinForm button");
-    btn.disabled = true;
-    S.checkPin($("#pin").value.trim()).then(function (ok) {
-      btn.disabled = false;
-      if (ok) {
-        try { sessionStorage.setItem(LOCK, "1"); } catch (er) {}
-        $("#loginErr").textContent = ""; showDash();
-      } else {
-        $("#loginErr").textContent = "Incorrect PIN. Try again.";
-        $("#pin").value = ""; $("#pin").focus();
-      }
-    }).catch(function () { btn.disabled = false; $("#loginErr").textContent = "This browser could not check the PIN. Open the page over https."; });
-  });
-  $("#logout").addEventListener("click", function () { try { sessionStorage.removeItem(LOCK); } catch (e) {} location.reload(); });
-
-  /* ---- working copy of products (edited in memory, saved on demand) ---- */
-  var draft = S.getProducts();
-
-  function renderTable() { draft = S.getProducts(); renderDraft(); }
-  // draw the table from the in-memory draft, keeping unsaved edits
-  function renderDraft() {
-    $("#priceBody").innerHTML = draft.map(function (p, i) {
-      return '<tr data-i="' + i + '">'
-        + '<td class="pname"><b>' + esc(p.name) + '</b>' + (p.swahili ? '<span>' + esc(p.swahili) + '</span>' : '') + '</td>'
-        + '<td>' + esc(p.category || "") + '</td>'
-        + '<td><span class="priceinput"><span class="pre">' + (p.priceFrom ? "from " : "") + 'KSh</span><input type="number" min="0" step="10" value="' + Number(p.price) + '" data-price="' + i + '" aria-label="Price for ' + esc(p.name) + '" /><span class="suf">' + (p.unit === "each" ? "each" : "/kg") + '</span></span></td>'
-        + '<td><label class="switch"><input type="checkbox" data-avail="' + i + '" aria-label="' + esc(p.name) + ' in stock"' + (p.available === false ? "" : " checked") + ' /><span class="slider"></span></label></td>'
-        + '<td><button class="rowdel" data-del="' + i + '" aria-label="Remove ' + esc(p.name) + '">Remove</button></td>'
-        + '</tr>';
-    }).join("");
-  }
-
-  $("#priceBody").addEventListener("input", function (e) {
-    var pr = e.target.closest("[data-price]");
-    if (pr) { draft[+pr.dataset.price].price = Math.max(0, Number(pr.value) || 0); }
-    var av = e.target.closest("[data-avail]");
-    if (av) { draft[+av.dataset.avail].available = av.checked; }
-  });
-  $("#priceBody").addEventListener("click", function (e) {
-    var del = e.target.closest("[data-del]");
-    if (del) {
-      var i = +del.dataset.del;
-      if (confirm('Remove "' + draft[i].name + '" from the shop?')) { draft.splice(i, 1); renderDraft(); }
+  /* ---- signing in ---- */
+  function lock(why) {
+    $("#dash").hidden = true; $("#login").hidden = false;
+    $("#loginErr").textContent = why || "";
+    if (!Live.on) {
+      $("#loginForm").hidden = true;
+      $("#loginErr").textContent = "The shop database is not connected yet. See “Connecting the shop database” in README.md.";
     }
+  }
+  /* an expired login goes back to the sign-in card, wherever it was noticed */
+  function failed(e) { if (e.signedOut) lock(e.message); return e.message; }
+
+  $("#loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("#loginForm button"), pass = $("#password");
+    btn.disabled = true; $("#loginErr").textContent = "";
+    Live.signIn($("#email").value.trim(), pass.value).then(function () { pass.value = ""; open(); }, function (er) {
+      $("#loginErr").textContent = er.status === 400 ? "That email or password is not right." : er.message;
+    }).then(function () { btn.disabled = false; });
   });
-  $("#saveProducts").addEventListener("click", function () {
-    S.saveProducts(draft);
-    pill("#savePill"); toast("Prices saved");
+  $("#logout").addEventListener("click", function () { Live.signOut().then(function () { lock(); }); });
+
+  /* ---- loading what is live now ---- */
+  var loaded = 0, dirty = false;     // dirty: settings typed but not saved
+  function open() {
+    $("#login").hidden = true; $("#dash").hidden = false;
+    $("#panels").hidden = !loaded; $("#loading").hidden = !!loaded;
+    $("#loadMsg").textContent = "Loading the live prices…"; $("#retry").hidden = true;
+    return Live.fetchShop().then(function (d) {
+      S.setLive(d); loaded = Date.now();
+      renderTable(); showName(); if (!dirty) fillSettings();
+      $("#panels").hidden = false; $("#loading").hidden = true;
+    }, function (e) {
+      if (loaded) { toast(e.message); return; }
+      $("#loadMsg").textContent = e.message; $("#retry").hidden = false;
+    });
+  }
+  $("#retry").addEventListener("click", open);
+  // the phone was put away and taken out again: show what is live now, unless a price is being typed
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && loaded && !$("#dash").hidden && Date.now() - loaded > 30000 && !$("#priceBody").contains(document.activeElement)) open();
+  });
+  function showName() { $$('[data-biz="name"]').forEach(function (el) { el.textContent = S.getBusiness().name; }); }
+  /* keep this device's copy of the shop in step with a change just saved */
+  function remember(products, business) { S.setLive({ products: products || S.getProducts(), business: business || S.getBusiness(), changed: Date.now(), at: Date.now() }); }
+
+  /* ---- prices and stock ---- */
+  function renderTable() {
+    var products = S.getProducts();
+    $("#priceBody").innerHTML = products.map(rowHtml).join("");
+    var cats = products.map(function (p) { return p.category; }).concat("Other").filter(function (c, i, all) { return all.indexOf(c) === i; });
+    $("#a-cat").innerHTML = cats.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("");
+  }
+  function rowHtml(p) {
+    var name = esc(p.name), on = p.available !== false;
+    return '<tr data-id="' + esc(p.id) + '"' + (on ? "" : ' class="is-out"') + '>'
+      + '<td class="pname"><b>' + name + '</b>' + (p.swahili ? '<span>' + esc(p.swahili) + '</span>' : '') + '</td>'
+      + '<td class="pcat">' + esc(p.category) + '</td>'
+      + '<td class="pprice"><span class="priceinput"><span class="pre">' + (p.priceFrom ? "from " : "") + 'KSh</span><input type="number" inputmode="decimal" min="1" step="any" value="' + Number(p.price) + '" data-price aria-label="Price for ' + name + '" /><span class="suf">' + (p.unit === "each" ? "each" : "/kg") + '</span></span></td>'
+      + '<td class="pstock"><label class="switch"><input type="checkbox" data-avail aria-label="' + name + ' in stock"' + (on ? " checked" : "") + ' /><span class="slider"></span></label><span class="stockword" aria-hidden="true">' + (on ? "In stock" : "Sold out") + '</span></td>'
+      + '<td class="pdel"><button type="button" class="rowdel" data-del aria-label="Remove ' + name + '">Remove</button></td>'
+      + '<td class="pnote" role="status"></td>'
+      + '</tr>';
+  }
+  function rowOf(id) { return $$("#priceBody tr").filter(function (r) { return r.dataset.id === id; })[0]; }
+
+  /* save one change to one cut; the row says how it went, and goes back to the live value if it failed */
+  function save(id, fields, control) {
+    var row = rowOf(id), note = $(".pnote", row), box = $$("input,button", row), hadFocus = document.activeElement === control;
+    note.className = "pnote"; note.textContent = "Saving…";
+    box.forEach(function (el) { el.disabled = true; });
+    Live.updateProduct(id, fields).then(function (rows) {
+      var fresh = Live.fromRow(rows[0]);
+      remember(S.getProducts().map(function (p) { return p.id === id ? fresh : p; }));
+      return { text: fields.price ? "Live: " + S.format(fresh.price) : fresh.available ? "Live: in stock" : "Live: sold out", good: true };
+    }, function (e) { return { text: failed(e) }; }).then(function (told) {
+      row.outerHTML = rowHtml(S.productById(id));
+      row = rowOf(id); note = $(".pnote", row);
+      note.className = "pnote " + (told.good ? "is-good" : "is-bad"); note.textContent = told.text;
+      if (hadFocus) $(control.hasAttribute("data-price") ? "[data-price]" : "[data-avail]", row).focus();
+      if (told.good) setTimeout(function () { note.textContent = ""; }, 4000);
+    });
+  }
+
+  $("#priceBody").addEventListener("change", function (e) {
+    var id = e.target.closest("tr").dataset.id, p = S.productById(id);
+    if (e.target.hasAttribute("data-avail")) { save(id, { available: e.target.checked }, e.target); return; }
+    var price = Math.round(Number(e.target.value) * 100) / 100, back = function () { e.target.value = p.price; };
+    if (!(price > 0)) { back(); toast("Type a price above 0, or mark it sold out"); return; }
+    if (price === p.price) { back(); return; }
+    // a missing or extra zero would reach customers straight away
+    if ((price < p.price / 2 || price > p.price * 2) && !confirm("Change " + p.name + " from " + S.format(p.price) + " to " + S.format(price) + "?")) { back(); return; }
+    save(id, { price: price }, e.target);
+  });
+  $("#priceBody").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.hasAttribute("data-price")) { e.preventDefault(); e.target.blur(); } });
+
+  $("#priceBody").addEventListener("click", function (e) {
+    var del = e.target.closest("[data-del]"); if (!del) return;
+    var id = del.closest("tr").dataset.id, p = S.productById(id);
+    if (!confirm('Remove "' + p.name + '" from the shop for good?\n\nIf it is only finished for today, switch it to sold out instead.')) return;
+    del.disabled = true;
+    Live.removeProduct(id).then(function () {
+      remember(S.getProducts().filter(function (x) { return x.id !== id; }));
+      renderTable(); toast(p.name + " removed from the shop");
+    }).catch(function (er) { del.disabled = false; toast(failed(er)); });
   });
 
-  $("#addProduct").addEventListener("click", function () {
-    var name = prompt("Product name (e.g. Beef Sausages):");
-    if (!name) return;
-    var price = Number(prompt("Price per kg in KES (e.g. 700):")) || 0;
-    var id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 5);
-    draft.push({ id: id, name: name, swahili: "", category: "Other", art: "beef", price: price, step: 0.5, min: 0.5, available: true, tag: "", desc: "" });
-    renderDraft();
-    toast('Added "' + name + '" — remember to Save changes');
+  $("#addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var form = e.target, btn = $("button", form), name = $("#a-name").value.trim(), price = Number($("#a-price").value), each = $("#a-unit").value === "each", cat = $("#a-cat").value;
+    if (!name || !(price > 0)) { toast("Add a name and a price above 0"); return; }
+    var products = S.getProducts(), like = products.filter(function (p) { return p.category === cat; })[0];
+    var p = { id: (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "cut") + "-" + Math.random().toString(36).slice(2, 5),
+      name: name, category: cat, art: like ? like.art : "beef", unit: each ? "each" : "kg", price: price, step: each ? 1 : 0.5, min: each ? 1 : 0.5 };
+    btn.disabled = true;
+    Live.addProduct(p, products.length).then(function (rows) {
+      remember(products.concat(Live.fromRow(rows[0])));
+      renderTable(); form.reset(); toast(name + " is in the shop");
+    }).catch(function (er) { toast(failed(er)); }).then(function () { btn.disabled = false; });
   });
 
   /* ---- settings ---- */
+  var FIELDS = { "s-name": "name", "s-location": "location", "s-tagline": "tagline", "s-address": "address",
+    "s-phone": "phone", "s-whatsapp": "whatsapp", "s-maps": "maps", "s-mpesa": "mpesaTill", "s-mpesaname": "mpesaName", "s-hours": "hours" };
+  var AMOUNTS = { "s-free": "freeDeliveryThreshold", "s-give": "givebackPercent" };
   function fillSettings() {
     var b = S.getBusiness();
-    var map = { "s-name": "name", "s-location": "location", "s-tagline": "tagline", "s-address": "address",
-      "s-phone": "phone", "s-whatsapp": "whatsapp", "s-maps": "maps", "s-mpesa": "mpesaTill", "s-mpesaname": "mpesaName",
-      "s-hours": "hours", "s-free": "freeDeliveryThreshold", "s-give": "givebackPercent" };
-    Object.keys(map).forEach(function (id) { var el = $("#" + id); if (el) el.value = b[map[id]] != null ? b[map[id]] : ""; });
+    Object.keys(FIELDS).forEach(function (id) { $("#" + id).value = b[FIELDS[id]] || ""; });
+    Object.keys(AMOUNTS).forEach(function (id) { $("#" + id).value = b[AMOUNTS[id]] || 0; });
     $("#s-areas").value = S.areasToText(b.deliveryAreas);
+    dirty = false;
   }
+  $("#settingsForm").addEventListener("input", function () { dirty = true; });
   $("#settingsForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var b = S.getBusiness();
-    b.name = $("#s-name").value.trim(); b.location = $("#s-location").value.trim();
-    b.tagline = $("#s-tagline").value.trim(); b.address = $("#s-address").value.trim();
-    b.phone = $("#s-phone").value.trim(); b.whatsapp = $("#s-whatsapp").value.replace(/[^\d]/g, "");
-    b.maps = $("#s-maps").value.trim(); b.mpesaTill = $("#s-mpesa").value.trim(); b.mpesaName = $("#s-mpesaname").value.trim();
-    b.hours = $("#s-hours").value.trim();
+    var b = S.getBusiness(), err = $("#settingsErr"), btn = $("button", e.target);
+    Object.keys(FIELDS).forEach(function (id) { b[FIELDS[id]] = $("#" + id).value.trim(); });
+    Object.keys(AMOUNTS).forEach(function (id) { b[AMOUNTS[id]] = Number($("#" + id).value) || 0; });
+    b.whatsapp = b.whatsapp.replace(/\D/g, "").replace(/^0/, "254");
     b.deliveryAreas = S.textToAreas($("#s-areas").value);
     if (!b.deliveryAreas.length) b.deliveryAreas = S.defaults.business.deliveryAreas;
-    b.freeDeliveryThreshold = Number($("#s-free").value) || 0;
-    b.givebackPercent = Number($("#s-give").value) || 0;
-    S.saveBusiness(b); fillSettings();
-    $$("[data-biz]").forEach(function (el) { if (b[el.getAttribute("data-biz")]) el.textContent = b[el.getAttribute("data-biz")]; });
-    pill("#savePill2"); toast("Settings saved");
+    // every order goes to this number
+    if (!/^254\d{9}$/.test(b.whatsapp)) { err.textContent = "The WhatsApp number should look like 254712345678."; $("#s-whatsapp").focus(); return; }
+    err.textContent = ""; btn.disabled = true;
+    Live.saveSettings(b).then(function () {
+      remember(null, b); fillSettings(); showName(); toast("Settings are live");
+    }).catch(function (er) { err.textContent = failed(er); }).then(function () { btn.disabled = false; });
   });
 
-  /* ---- PIN change ---- */
-  $("#pinChangeForm").addEventListener("submit", function (e) {
+  /* ---- password ---- */
+  $("#passwordForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var a = $("#s-pin").value.trim(), b = $("#s-pin2").value.trim(), err = $("#pinChangeErr");
-    if (a.length < 4) { err.textContent = "Use at least 4 digits."; return; }
-    if (a !== b) { err.textContent = "PINs do not match."; return; }
-    err.textContent = "";
-    S.setPin(a).then(function () {
-      $("#s-pin").value = ""; $("#s-pin2").value = "";
-      pill("#savePill3"); toast("PIN updated");
-    }).catch(function () { err.textContent = "This browser could not save the PIN."; });
-  });
-
-  /* ---- export / import / reset ---- */
-  function download(filename, text) {
-    var a = document.createElement("a");
-    a.href = "data:text/javascript;charset=utf-8," + encodeURIComponent(text);
-    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-  }
-  $("#exportData").addEventListener("click", function () {
-    // make sure current table edits are captured
-    S.saveProducts(draft);
-    download("data.js", S.exportDataJs());
-    toast("data.js downloaded — commit it to assets/js/");
-  });
-  $("#copyData").addEventListener("click", function () {
-    S.saveProducts(draft);
-    var txt = S.exportDataJs();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(function () { toast("Copied data.js to clipboard"); }, function () { toast("Copy failed — use Export instead"); });
-    } else { toast("Clipboard unavailable — use Export instead"); }
-  });
-  $("#importFile").addEventListener("change", function (e) {
-    var file = e.target.files && e.target.files[0]; if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var txt = String(reader.result);
-        var m = txt.match(/window\.BUTCHERY_DEFAULTS\s*=\s*([\s\S]*?);\s*$/);
-        var obj = JSON.parse(m ? m[1] : txt);
-        if (obj.products) S.saveProducts(obj.products);
-        if (obj.business) S.saveBusiness(obj.business);
-        if (obj.adminPinHash) S.setPinHash(obj.adminPinHash);
-        else if (obj.adminPin) S.setPin(obj.adminPin);   // backups made before the PIN was hashed
-        renderTable(); fillSettings();
-        toast("Backup imported");
-      } catch (err) { toast("Could not read that file"); }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
-  });
-  $("#resetData").addEventListener("click", function () {
-    if (confirm("Reset all prices and settings to the shipped defaults? This clears your local edits.")) {
-      S.resetAll(); renderTable(); fillSettings();
-      $$("[data-biz]").forEach(function (el) { var b = S.getBusiness(); if (b[el.getAttribute("data-biz")]) el.textContent = b[el.getAttribute("data-biz")]; });
-      toast("Reset to defaults");
-    }
+    var a = $("#s-pass"), b = $("#s-pass2"), err = $("#passwordErr"), btn = $("button", e.target);
+    err.textContent = a.value.length < 10 ? "Use at least 10 characters." : a.value !== b.value ? "The two passwords do not match." : "";
+    if (err.textContent) return;
+    btn.disabled = true;
+    Live.setPassword(a.value).then(function () { e.target.reset(); toast("Password changed"); }).catch(function (er) { err.textContent = failed(er); }).then(function () { btn.disabled = false; });
   });
 
   /* ---- init ---- */
-  if (unlocked()) showDash(); else $("#pin").focus();
+  if (Live.on && Live.signedIn()) open(); else lock();
 })();

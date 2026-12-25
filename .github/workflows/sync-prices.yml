@@ -1,0 +1,35 @@
+# Every night: copy live prices, stock and settings from the shop database into the site's own
+# files, so search engines and shoppers without a database connection see recent ones too.
+# Commits only when something changed. Run it by hand from the Actions tab.
+name: Copy live prices into the site
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 4:17 am in Nairobi
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: sync-prices
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/sync.js
+      - run: node tools/prerender.js
+      - name: Publish if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "Nothing to publish"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Copy live prices from the shop database"
+          git push
+          # a push made by a workflow does not start a Pages build by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

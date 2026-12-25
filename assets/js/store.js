@@ -1,20 +1,15 @@
 /* =============================================================
    Elite Butchery — SHARED STORE
-   Currency (KES), persistence, cart, icons, export helpers.
-   localStorage is the "live" store shared by the storefront and
-   the admin panel on this browser/device.
+   The catalog and settings being shown, currency (KES), cart, icons.
    ============================================================= */
 (function (w) {
   "use strict";
 
   var KEY = {
-    products: "butchery_products_v1",
-    business: "butchery_business_v1",
-    cart:     "butchery_cart_v1",
-    prep:     "butchery_prep_v1",
-    pin:      "butchery_pin_v1",
-    theme:    "butchery_theme_v1",
-    updated:  "butchery_updated_v1"
+    live:  "butchery_live_v1",
+    cart:  "butchery_cart_v1",
+    prep:  "butchery_prep_v1",
+    theme: "butchery_theme_v1"
   };
 
   var DEF = w.BUTCHERY_DEFAULTS || { business: {}, products: [] };
@@ -39,92 +34,26 @@
     return (Math.round(n * 100) / 100).toString() + " kg";
   }
 
-  /* ---------- one-time number change (Dec 2026) ----------
-     Settings saved in the admin panel override data.js, so a device that
-     saved settings before the change would keep showing the old line. Swap
-     only the retired number, once; anything else saved is left alone. */
-  (function moveToNewNumber() {
-    var RETIRED = "718509658", flag = "butchery_number_moved_v1";
-    if (read(flag, false)) return;
-    var stored = read(KEY.business, null);
-    if (stored) {
-      ["phone", "whatsapp"].forEach(function (k) {
-        if (String(stored[k] || "").replace(/\D/g, "").slice(-9) === RETIRED) stored[k] = DEF.business[k];
-      });
-      write(KEY.business, stored);
-    }
-    write(flag, true);
-  })();
+  /* ---------- what the shop shows ----------
+     The last answer from the shop database (live.js) wins. A copy up to a day old
+     covers a slow or missing connection; without one, data.js does. */
+  var live = w.Live && w.Live.on ? read(KEY.live, null) : null;
+  if (live && Date.now() - live.at > 864e5) live = null;
+  function setLive(data) { live = data; write(KEY.live, data); }
 
-  /* ---------- one-time catalog top-up (Dec 2026) ----------
-     Same reason: a catalog saved in the admin panel lacks the cutting choices,
-     half capons and "from" price added later. Prices and stock are not touched. */
-  (function topUpCatalog() {
-    var flag = "butchery_catalog_topup_v1";
-    if (read(flag, false)) return;
-    var stored = read(KEY.products, null);
-    if (stored) {
-      stored.forEach(function (p) {
-        var d = DEF.products.filter(function (x) { return x.id === p.id; })[0];
-        if (!d) return;
-        Object.keys(d).forEach(function (k) { if (!(k in p)) p[k] = clone(d[k]); });
-        if (p.id === "capon" && p.step === 1 && p.min === 1) { p.step = d.step; p.min = d.min; }
-        if (p.priceNote === "from · priced by size") p.priceNote = d.priceNote;
-      });
-      write(KEY.products, stored);
-    }
-    write(flag, true);
-  })();
-
-  /* ---------- business settings ---------- */
-  function getBusiness() {
-    var stored = read(KEY.business, null);
-    return Object.assign({}, clone(DEF.business), stored || {});
-  }
-  function saveBusiness(obj) {
-    write(KEY.business, obj);
-    write(KEY.updated, Date.now());
-  }
-
-  /* ---------- products ---------- */
-  function getProducts() {
-    var stored = read(KEY.products, null);
-    return stored ? stored : clone(DEF.products);
-  }
-  function saveProducts(arr) {
-    write(KEY.products, arr);
-    write(KEY.updated, Date.now());
-  }
+  function getBusiness() { return Object.assign(clone(DEF.business), live ? clone(live.business) : {}); }
+  function getProducts() { return clone(live ? live.products : DEF.products); }
   function productById(id) {
     var all = getProducts();
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
   }
-  function lastUpdated() { return read(KEY.updated, null); }
-
-  /* ---------- admin PIN (client-side only) ----------
-     Kept as "pbkdf2$rounds$salt$hash" so the PIN itself is never in the
-     public files. This guards the panel on this device, nothing more. */
-  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
-  function unb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
-  function derive(pin, salt, rounds) {
-    return crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]).then(function (key) {
-      return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: rounds }, key, 256);
-    }).then(b64);
-  }
-  function getPinHash() { return read(KEY.pin, null) || DEF.adminPinHash || ""; }
-  function setPinHash(h) { write(KEY.pin, h); }
-  function setPin(pin) {
-    var salt = crypto.getRandomValues(new Uint8Array(16)), rounds = 600000;
-    return derive(String(pin), salt, rounds).then(function (h) { setPinHash("pbkdf2$" + rounds + "$" + b64(salt) + "$" + h); });
-  }
-  function checkPin(pin) {
-    var saved = String(getPinHash()), part = saved.split("$");
-    if (part[0] !== "pbkdf2") {                       // a PIN saved on this device before hashing
-      var ok = saved !== "" && String(pin) === saved;
-      return ok ? setPin(pin).then(function () { return true; }) : Promise.resolve(false);
-    }
-    return derive(String(pin), unb64(part[2]), +part[1]).then(function (h) { return h === part[3]; });
+  function lastUpdated() { return live && live.changed; }
+  /* everything on show as one string, the same whatever order the fields come in */
+  function snapshot() {
+    return JSON.stringify([getProducts(), getBusiness()], function (k, v) {
+      return !v || typeof v !== "object" || Array.isArray(v) ? v : Object.keys(v).sort().reduce(function (o, i) { o[i] = v[i]; return o; }, {});
+    });
   }
 
   /* ---------- theme ---------- */
@@ -206,41 +135,17 @@
   };
   function icon(name) { return ICONS[name] || ICONS.beef; }
 
-  /* ---------- export current live data back into data.js ---------- */
-  function exportDataJs() {
-    var out = {
-      business: getBusiness(),
-      adminPinHash: getPinHash(),
-      products: getProducts()
-    };
-    return "/* =============================================================\n" +
-           "   Elite Butchery — DEFAULT DATA (source of truth)\n" +
-           "   Exported from the Admin panel on " + new Date().toString() + "\n" +
-           "   Prices are Kenyan Shillings (KES).\n" +
-           "   Then run  node tools/prerender.js  to refresh what search engines see.\n" +
-           "   ============================================================= */\n" +
-           "window.BUTCHERY_DEFAULTS = " + JSON.stringify(out, null, 2) + ";\n";
-  }
-
-  /* ---------- reset everything to shipped defaults ---------- */
-  function resetAll() {
-    [KEY.products, KEY.business, KEY.pin, KEY.updated].forEach(function (k) {
-      try { localStorage.removeItem(k); } catch (e) {}
-    });
-  }
-
   w.Store = {
     KEY: KEY,
     defaults: DEF,
     format: format, formatKg: formatKg,
-    getBusiness: getBusiness, saveBusiness: saveBusiness,
-    getProducts: getProducts, saveProducts: saveProducts, productById: productById, lastUpdated: lastUpdated,
-    getPinHash: getPinHash, setPinHash: setPinHash, setPin: setPin, checkPin: checkPin,
+    setLive: setLive, snapshot: snapshot, lastUpdated: lastUpdated,
+    getBusiness: getBusiness, getProducts: getProducts, productById: productById,
     getTheme: getTheme, setTheme: setTheme, applyTheme: applyTheme,
     getCart: getCart, cartAdd: cartAdd, cartSet: cartSet, cartStep: cartStep, cartSubtotal: cartSubtotal,
     getPrep: getPrep, togglePrep: togglePrep,
     deliveryFor: deliveryFor, areasToText: areasToText, textToAreas: textToAreas,
-    icon: icon, exportDataJs: exportDataJs, resetAll: resetAll
+    icon: icon
   };
 
   /* apply saved theme immediately to avoid flash */
