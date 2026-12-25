@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Admin · Elite Butchery</title>
 <meta name="robots" content="noindex, nofollow" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'" />
 <meta name="theme-color" content="#8A2233" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wdth,wght@75..125,400..800&display=swap" />
-<link rel="stylesheet" href="assets/css/styles.css?v=20261224" />
+<link rel="stylesheet" href="assets/css/styles.css?v=277ae61d" />
 </head>
 <body class="admin-body">
 
@@ -48,10 +49,10 @@
   <!-- PRICES -->
   <div class="panel">
     <h2>Prices &amp; Stock</h2>
-    <p class="sub">All prices are in Kenyan Shillings, per kilogram. Edit a price, toggle stock, then <b>Save changes</b>. Changes apply to this browser immediately; to publish to every customer, use <b>Export for deploy</b> below.</p>
+    <p class="sub">All prices are in Kenyan Shillings. Edit a price, toggle stock, then <b>Save changes</b>. Changes apply to this browser immediately; to publish to every customer, use <b>Export for deploy</b> below.</p>
     <div class="tablewrap">
       <table class="admin" id="priceTable">
-        <thead><tr><th>Product</th><th>Category</th><th>Price / kg</th><th>In stock</th><th></th></tr></thead>
+        <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>In stock</th><th></th></tr></thead>
         <tbody id="priceBody"></tbody>
       </table>
     </div>
@@ -77,8 +78,10 @@
         <div class="field"><label for="s-maps">Google Maps link</label><input id="s-maps" name="maps" type="url" placeholder="https://maps.google.com/… (your exact pin)" /></div>
         <div class="field"><label for="s-mpesa">M-Pesa Buy Goods till</label><input id="s-mpesa" name="mpesaTill" type="text" inputmode="numeric" /></div>
         <div class="field" style="grid-column:1/-1"><label for="s-hours">Opening hours</label><input id="s-hours" name="hours" type="text" /></div>
-        <div class="field"><label for="s-fee">Delivery fee (KES)</label><input id="s-fee" name="deliveryFee" type="number" min="0" step="10" /></div>
-        <div class="field"><label for="s-free">Free delivery over (KES)</label><input id="s-free" name="freeDeliveryThreshold" type="number" min="0" step="100" /></div>
+        <div class="field"><label for="s-mpesaname">Name M-Pesa shows for the till</label><input id="s-mpesaname" name="mpesaName" type="text" /></div>
+        <div class="field" style="grid-column:1/-1"><label for="s-areas">Delivery areas and fees</label><textarea id="s-areas" name="deliveryAreas" rows="4" aria-describedby="s-areas-help"></textarea>
+          <p class="help" id="s-areas-help">One area per line, for example <b>Kinoo = 150</b> or <b>Uthiru = free</b>. Leave out the amount if you agree the fee on WhatsApp.</p></div>
+        <div class="field"><label for="s-free">Free delivery everywhere for orders over (KES, 0 = off)</label><input id="s-free" name="freeDeliveryThreshold" type="number" min="0" step="100" /></div>
         <div class="field"><label for="s-give">Give-back (% of profit)</label><input id="s-give" name="givebackPercent" type="number" min="0" max="100" step="1" /></div>
       </div>
       <div class="actionsbar">
@@ -125,8 +128,8 @@
   <span id="toastMsg">Saved</span>
 </div>
 
-<script src="assets/js/data.js?v=20261224"></script>
-<script src="assets/js/store.js?v=20261224"></script>
-<script src="assets/js/admin.js?v=20261224"></script>
+<script src="assets/js/data.js?v=cd91e158"></script>
+<script src="assets/js/store.js?v=f7de3ecc"></script>
+<script src="assets/js/admin.js?v=e37ce45d"></script>
 </body>
 </html>

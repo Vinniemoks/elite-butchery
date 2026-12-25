@@ -21,12 +21,13 @@
 .hl{font-size:clamp(2.1rem,min(4.6vw,7.4svh),4.1rem);display:block}
 .hl-cut{position:relative;display:block;text-transform:uppercase;font-size:clamp(7.4rem,min(17vw,29svh),15rem);line-height:.92;margin:.035em 0 .02em -.03em;color:#fff}
 .hl-cut i{font-style:normal;display:block;padding-right:.08em;transition:transform .5s cubic-bezier(.2,1.7,.4,1)}
-.hl-cut i:first-child{clip-path:polygon(-5% -5%,105% -5%,105% 39.5%,-5% 59.5%)}
-.hl-cut i:last-child{position:absolute;inset:0;clip-path:polygon(-5% 59.5%,105% 39.5%,105% 105%,-5% 105%)}
-.hl-cut.is-cut i:first-child{transform:translate(.045em,-.022em)}
-.hl-cut.is-cut i:last-child{transform:translate(-.02em,.022em)}
-.hl-cut.is-hit i:first-child{transform:translate(.12em,-.06em) rotate(.6deg);transition-duration:.07s}
-.hl-cut.is-hit i:last-child{transform:translate(-.06em,.05em) rotate(-.5deg);transition-duration:.07s}
+.hl-cut i::before{content:"cut"}
+.hl-cut i:first-of-type{clip-path:polygon(-5% -5%,105% -5%,105% 39.5%,-5% 59.5%)}
+.hl-cut i:last-of-type{position:absolute;inset:0;clip-path:polygon(-5% 59.5%,105% 39.5%,105% 105%,-5% 105%)}
+.hl-cut.is-cut i:first-of-type{transform:translate(.045em,-.022em)}
+.hl-cut.is-cut i:last-of-type{transform:translate(-.02em,.022em)}
+.hl-cut.is-hit i:first-of-type{transform:translate(.12em,-.06em) rotate(.6deg);transition-duration:.07s}
+.hl-cut.is-hit i:last-of-type{transform:translate(-.06em,.05em) rotate(-.5deg);transition-duration:.07s}
 .hero .lede{font-size:clamp(1.05rem,1.4vw,1.25rem);line-height:1.5;color:#EBCFCB;max-width:36ch;margin:1.1rem 0 1.5rem}
 .cta{display:flex;flex-wrap:wrap;gap:.7rem}
 .hero .btn:not(.btn--ghost){--bg:#C93A4B;--fg:#fff}
@@ -229,7 +230,7 @@
 .stamp svg{position:absolute;inset:0;width:100%;height:100%}
 .seal-ring{fill:none;stroke:currentColor;stroke-width:2.2}
 .seal-text{font:800 12.5px var(--sans);letter-spacing:2.6px;fill:currentColor}
-.seal-logo{width:58%;position:relative}
+.seal-logo{width:58%;height:auto;position:relative}
 .anim .receipt{transform:translateY(-101%)}
 .anim.is-in .receipt{transform:none;transition:transform 2.6s steps(26,end)}
 .anim .stamp{opacity:0;transform:rotate(-24deg) scale(2.1)}
@@ -258,6 +259,15 @@
 .cart-scale{display:inline-flex;align-items:center;gap:.5rem;margin-left:.6rem;font-weight:700;font-size:.98rem}
 .cart-scale svg{width:38px;height:38px}
 .cart-scale .dial-face{stroke-width:9}
+
+/* what the message is about */
+.topic{display:grid;grid-template-columns:1fr 1fr;margin-bottom:1.2rem;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden}
+.topic label{position:relative;cursor:pointer}
+.topic input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.topic span{display:grid;place-items:center;text-align:center;min-height:46px;padding:.5rem;font-weight:700;font-size:.98rem;color:var(--ink-soft)}
+.topic label+label span{border-left:1.5px solid var(--line-strong)}
+.topic input:checked+span{background:var(--oxblood);color:var(--oxblood-ink)}
+.topic input:focus-visible+span{outline:2.5px solid var(--oxblood);outline-offset:-5px;outline-color:currentColor}
 
 /* ---------------- floating call + WhatsApp ---------------- */
 .fabs{position:fixed;z-index:70;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:.7rem}

@@ -6,12 +6,15 @@ check out over **WhatsApp** (pay on delivery or via **M-Pesa Buy Goods**). An **
 lets you edit prices and settings and publish them to the live site.
 
 - **Storefront:** [`index.html`](index.html)
-- **Admin dashboard:** [`admin.html`](admin.html) — PIN-gated (set in assets/js/data.js)
+- **Admin dashboard:** [`admin.html`](admin.html), PIN-gated and not linked from the shop: bookmark `https://elitebutchery.co.ke/admin.html`
 
 ## Features
 
 - 🇰🇪 Prices in Kenyan Shillings, quoted **per kg**, with 0.5 kg weight steppers
-- 🛒 Order cart with subtotal, delivery fee + free-delivery threshold
+- 🛒 Order cart with half birds, sizes, cutting requests per cut ("Stew pieces", "Trim the fat") and a note for the butcher
+- 🛵 Delivery areas with their fees, set in the admin panel (no amount = "confirmed on WhatsApp")
+- 🏨 Wholesale quote form (opens WhatsApp); link straight to it with `/#wholesale`
+- 🔎 Every cut and price in the page source plus schema.org data, a sharing image, `sitemap.xml` and `robots.txt`
 - 💬 One-tap **WhatsApp checkout** with an itemised order message
 - 📱 M-Pesa Till shown at checkout and on the contact card
 - 🔐 **Admin panel** to edit prices, toggle stock, add/remove products, and change business settings
@@ -31,11 +34,14 @@ Butchery/
 │   ├── css/shop.css      # storefront sections
 │   └── js/
 │       ├── data.js       # DEFAULT catalog + settings (source of truth in the repo)
-│       ├── store.js      # currency, cart, persistence, export helpers
+│       ├── store.js      # currency, cart, delivery fees, persistence, export helpers
+│       ├── catalog.js    # product cards, price list and search data as HTML/JSON
 │       ├── app.js        # storefront logic
 │       ├── motion.js     # storefront animations
 │       ├── flecks.js     # generated data for the hero animation
 │       └── admin.js      # admin logic
+├── tools/prerender.js    # copies the catalog into index.html for search engines
+├── robots.txt, sitemap.xml, favicon.ico
 └── README.md
 ```
 
@@ -58,8 +64,14 @@ python3 -m http.server 8000
    Changes are visible immediately on your device.
 2. To publish to **all** customers, click **Export for deploy** in the admin *Publish & Backup*
    panel. This downloads an updated **`data.js`**.
-3. Replace `assets/js/data.js` in the repo with the downloaded file, commit, and redeploy.
-   New visitors now get the updated prices.
+3. Replace `assets/js/data.js` in the repo with the downloaded file.
+4. Run `node tools/prerender.js` (it updates `index.html`, `admin.html` and `sitemap.xml`), commit
+   everything, and redeploy.
+
+Shoppers always see the prices in `data.js`, even if step 4 is skipped. What goes stale without it is the
+copy that search engines and AI assistants read, and browsers may keep the old file for up to 10 minutes.
+Run it after any change to the CSS or JavaScript too: it refreshes the `?v=` tags that make browsers
+fetch the new files.
 
 > Prefer real-time, multi-device pricing without redeploying? See **Going further** below.
 
@@ -114,20 +126,25 @@ Drag-and-drop the `Butchery` folder onto <https://app.netlify.com/drop>, or conn
 ## Before you go live — checklist
 
 - [x] Admin PIN set (change anytime in Admin → Admin PIN, then Export for deploy)
+- [ ] Choose a **new PIN**: the first one is readable in this repository's history
 - [x] Phone/WhatsApp **0724 093 238**, **open daily 9am–11pm**, **free delivery + pay on delivery**
-- [ ] Confirm the **email** (`orders@elitebutchery.co.ke` is a placeholder) and the exact **street address** in Uthiru
-- [ ] Add an **M-Pesa Till** in Admin if you want it shown (blank = hidden; you're currently pay-on-delivery)
-- [ ] Confirm the two **placeholder prices**: Soup Bones (KSh 300/kg) and Chicken Thighs (KSh 780/kg)
+- [ ] Add a business **email** (none is shown) and the exact **street address** in Uthiru
+- [ ] Add **delivery fees** by area in Admin → Business Settings
 - [ ] Decide whether to re-add **Mutton** and **Matumbo** (removed to match the flyer; say the word and I'll add them back)
-- [ ] Add photos for the cuts still using icons (Soup Bones, T-Bone, Beef Fillet, Boneless Chicken, Chicken Thighs, Drumsticks, Wings) — see `PHOTO_CREDITS.md`
 - [ ] Click **Export for deploy**, commit the new `assets/js/data.js`, and redeploy
 
 ## Security note
 
 The admin PIN is a **client-side convenience lock**, not real authentication — anyone technical can
 bypass it, and admin edits only persist in the editor's own browser until exported and committed.
-That is intentional to keep the site zero-backend and deployable immediately. When you want proper,
+Nobody can change the live prices with it: that takes a commit to this repository.
+Only a hash of the PIN is published, but a short PIN can still be guessed from its hash, so don't reuse
+one that matters elsewhere. This keeps the site zero-backend and deployable immediately. When you want proper,
 multi-user secure admin with live pricing, see below.
+
+Both pages carry a Content-Security-Policy that only allows the site's own scripts. If you add analytics
+or another outside script, add its address to that tag in `index.html`. GitHub Pages cannot send security
+*headers* (HSTS, X-Frame-Options); putting the domain behind Cloudflare can.
 
 ## Going further (optional upgrade)
 

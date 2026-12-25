@@ -11,8 +11,7 @@
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
-  var perUnit = function (p) { return p.unit === "each" ? "each" : "per kg"; };
-  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var C = window.Catalog, esc = C.esc;
 
   /* how far a tall section has scrolled through its pinned screen, 0 to 1 */
   function pinProgress(sec, pin) {
@@ -172,7 +171,7 @@
     }
     function showLabel() {
       var p = S.productById(shapes[cur].id); if (!p) return;
-      label.innerHTML = "<b>" + esc(p.name) + "</b><span>" + S.format(p.price) + " " + perUnit(p) + "</span>";
+      label.innerHTML = "<b>" + esc(p.name) + "</b><span>" + C.priceText(p) + " " + C.unitLabel(p) + "</span>";
       label.href = "#cut-" + p.id;
       if (!still) { label.classList.remove("swap"); void label.offsetWidth; label.classList.add("swap"); }
     }
