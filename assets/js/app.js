@@ -268,6 +268,18 @@
   document.addEventListener("click", function (e) { if (e.target.closest('a[href="#wholesale"]')) openWholesale(); });
   if (location.hash === "#wholesale") openWholesale();
 
+  /* Opened by a link to one section: the page still grows while its lettering loads, which would
+     leave the visitor short of it. Aim again each time it grows, until they touch the page. */
+  (function land() {
+    var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), nav = performance.getEntriesByType("navigation")[0];
+    if (!el || !window.ResizeObserver || !nav || nav.type !== "navigate") return;       // after a reload or "back" the browser knows the place
+    var grow = new ResizeObserver(function () { el.scrollIntoView({ behavior: "instant" }); });
+    function stop() { grow.disconnect(); }
+    ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (n) { window.addEventListener(n, stop, { once: true, passive: true }); });
+    setTimeout(stop, 8000);
+    grow.observe(document.body);
+  })();
+
   function check(id, ok) {
     var el = $("#" + id), good = ok(el.value.trim());
     el.closest(".field").classList.toggle("invalid", !good); el.setAttribute("aria-invalid", !good);

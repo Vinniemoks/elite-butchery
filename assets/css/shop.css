@@ -176,6 +176,7 @@
 .anim .part path{transform:scale(.84);transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.2,.9,.3,1)}
 .anim .part.is-on path{transform:none}
 /* cow3d.js lays the solid, turning cow over the drawing */
+#cuts{scroll-margin-top:-60px}                                /* links land with the section already fitted to the screen */
 .chart-pin{overflow:hidden}
 .chart-grid{position:relative}
 .chart-head,#chartCard{position:relative;z-index:1}
