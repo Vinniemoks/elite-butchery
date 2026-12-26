@@ -39,6 +39,7 @@ Butchery/
 │       ├── catalog.js    # product cards, price list and search data as HTML/JSON
 │       ├── app.js        # storefront logic
 │       ├── motion.js     # storefront animations
+│       ├── cow3d.js      # the turning cow in Know your cut, built from the drawing in index.html
 │       ├── flecks.js     # generated data for the hero animation
 │       └── admin.js      # admin logic
 ├── supabase/schema.sql   # database tables and who may change them
@@ -94,14 +95,14 @@ delete one to reset its password: add a second login (steps 2 and 3 with another
 
 ## Animations
 
-Everything lives in `assets/js/motion.js`, one block per section:
+Everything lives in `assets/js/motion.js`, one block per section, except the turning cow, which is `assets/js/cow3d.js`:
 
 | Section | What happens |
 |---|---|
 | Hero | A cut made of flecks is chopped, minced and re-formed as the next (ribeye, goat ribs, drumsticks, tilapia). Runs through once, then waits for a tap. |
 | The block | Scrolling slices a beef blade half a kilo at a time; weight and price follow. |
 | The counter | Cards hang from a rail and swing as it moves. Adding a cut drops its photo into the cart. |
-| Know your cut | Chalkboard cow; each beef cut lifts out with its price. |
+| Know your cut | The cow turns half way round for each beef cut, which lights up in red with its price beside it. It can also be dragged round. Its skin is painted from the drawing in `index.html`; where 3D isn't available, that drawing shows instead. |
 | Price list | Prints as a till roll, then gets stamped with the crest. |
 
 Prices and names shown in the animations come from the catalog, so they follow admin edits. The hero

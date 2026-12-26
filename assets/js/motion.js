@@ -13,6 +13,9 @@
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   var C = window.Catalog, esc = C.esc;
 
+  /* a busy phone can deliver several sightings at once, oldest first: only the last one is true now */
+  function inView(en) { return en[en.length - 1].isIntersecting; }
+
   /* how far a tall section has scrolled through its pinned screen, 0 to 1 */
   function pinProgress(sec, pin) {
     var run = sec.offsetHeight - pin.offsetHeight;
@@ -211,7 +214,7 @@
     });
     stage.addEventListener("pointerleave", function () { mouse = null; });
     if ("IntersectionObserver" in window) new IntersectionObserver(function (en) {
-      visible = en[0].isIntersecting; if (visible && !still && !raf) start();
+      visible = inView(en); if (visible && !still && !raf) start();
     }).observe(stage);
     var rw = W;
     window.addEventListener("resize", function () {
@@ -331,7 +334,7 @@
     function nudge() { if (visible) { if (!raf) last = performance.now(); wake(); } else lastY = window.scrollY; }
     window.addEventListener("scroll", nudge, { passive: true });
     shop.addEventListener("scroll", nudge, { passive: true, capture: true });
-    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(shop);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { visible = inView(en); }).observe(shop);
 
     function knock(card, deg) {
       var h = card && $(".hang", card); if (!h) return;
@@ -382,6 +385,7 @@
       cur = i;
       var id = list[i][0], p = S.productById(id), qty = p.min || 0.5, unit = p.unit === "each" ? (qty === 1 ? " piece" : " pieces") : " kg";
       $$(".part", sec).forEach(function (g) { g.classList.toggle("is-on", g.dataset.part === id); });
+      document.dispatchEvent(new CustomEvent("cut:show", { detail: { id: id, index: i } }));   // cow3d.js turns the cow
       $$("button", stepsEl).forEach(function (b, j) {
         b.setAttribute("aria-pressed", j === i);
         if (j === i && stepsEl.scrollWidth > stepsEl.clientWidth) stepsEl.scrollTo({ left: b.offsetLeft - stepsEl.offsetLeft - 60, behavior: still ? "auto" : "smooth" });
@@ -415,7 +419,7 @@
   if (!still && "IntersectionObserver" in window) {
     [["#cuts", "is-drawn", 0.05], ["#printer", "is-in", 0.12], ["#mission", "is-in", 0.35]].forEach(function (t) {
       var el = $(t[0]); el.classList.add("anim");
-      var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { el.classList.add(t[1]); io.disconnect(); } }, { threshold: t[2] });
+      var io = new IntersectionObserver(function (en) { if (inView(en)) { el.classList.add(t[1]); io.disconnect(); } }, { threshold: t[2] });
       io.observe(el);
     });
   }

@@ -175,6 +175,13 @@
 .part.is-on{opacity:1}
 .anim .part path{transform:scale(.84);transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.2,.9,.3,1)}
 .anim .part.is-on path{transform:none}
+/* cow3d.js lays the solid, turning cow over the drawing */
+.chart-pin{overflow:hidden}
+.chart-grid{position:relative}
+.chart-head,#chartCard{position:relative;z-index:1}
+.cow-3d{position:absolute;opacity:0;transition:opacity .22s;touch-action:pan-y;cursor:grab}
+.cow-3d:active{cursor:grabbing}
+.cow-3d.is-on{opacity:1}
 /* the cow walks in, then the knife lines are drawn */
 .anim .cow{opacity:0;transform:translateX(26px);transition:opacity .5s,transform .8s cubic-bezier(.2,.8,.3,1)}
 .anim .cow-seams path{stroke-dasharray:1;stroke-dashoffset:1}
@@ -304,3 +311,30 @@
   .hang{transform:none}
   .piece,.part,.needle,.hl-cut i,.card .art-photo,.fab{transition:none}
 }
+
+/* ---------------- a phone held sideways ---------------- */
+/* two columns that fit the short screen, and a column on the right kept free for the round buttons */
+@media (max-height:500px) and (orientation:landscape){
+  .fab--call{padding:0}.fab-word{display:none}
+  .block-grid,.chart-grid{padding-right:calc(max(1rem,env(safe-area-inset-right)) + 58px + 1.1rem)}
+  .block-grid{grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.4rem 1.2rem;padding-block:.9rem .8rem}
+  .block h2{font-size:clamp(1.5rem,4.6vw,2.1rem)}
+  .block-copy p{display:none}
+  .scale{grid-area:2/1;align-self:center;grid-template-columns:auto 1fr;justify-content:start;gap:.6rem 1rem;padding:0}
+  .scale .btn{justify-self:stretch}
+  .slab{grid-area:1/2/3/3;width:min(100%,110svh);margin-top:0}
+  .chart-pin{height:calc(100svh - var(--hdr));min-height:0;align-items:stretch}
+  .chart-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);gap:.4rem 1.2rem;padding-block:.4rem .7rem}
+  .chart-head{flex-wrap:nowrap;gap:1.2rem}
+  .chart-head h2{flex:none;font-size:1.5rem}
+  .chart-steps{flex-wrap:nowrap;overflow-x:auto;min-width:0;margin-inline:0;padding-inline:0;scrollbar-width:none}
+  .chart-steps::-webkit-scrollbar{display:none}
+  .cow{height:100%;max-height:none}
+  .cutcard{display:grid;grid-template-columns:34% 1fr}
+  .cutcard img{height:100%;aspect-ratio:auto}
+  .cutcard>div{padding:.85rem 1rem 1rem}
+  .cutcard h3{font-size:1.3rem}
+  .cutcard p:not(.where){display:none}
+  .cutcard .btn{margin-top:.7rem;padding:.75rem .8rem}
+}
+@media (max-height:500px) and (max-width:760px) and (orientation:landscape){.cutcard{display:block}.cutcard img{display:none}}
